@@ -146,8 +146,10 @@
                 <div class="mt-4">
 {#                    <a class="button button--circle button--primary" href="{% url 'search' %}"> {% trans 'Rechercher une autre structure' %}</a>#}
 
-                    {% if evaluation.pdf_sheet %}
-                        <a class="button button--circle button--pink" href="{{evaluation.pdf_sheet.url}}">
+                    {% comment %} PDF réservé aux utilisateurs connectés ayant des droits sur l'entité (vérifiés par la vue) {% endcomment %}
+                    {% if evaluation.pdf_sheet and request.user.is_authenticated %}
+                        {% get_current_language as LANGUAGE_CODE %}
+                        <a class="button button--circle button--pink" href="{% url 'pdf_sheet_download' pk=evaluation.pk language_code=LANGUAGE_CODE %}">
                             <img src="{% static 'img/pdf.png' %}"/> {% trans 'Télécharger le PDF' %}
                         </a>
                     {% endif %}

@@ -79,6 +79,10 @@ class StructureUpdateView(
         context["is_owner"] = (
             self.request.user in self.entity.entity_level.structure.owners
         )
+        # Identifiant Mixity de l'entreprise : utilisé par les API de la page (SIRET et DUNS
+        # sont facultatifs, absents par exemple pour une entreprise étrangère).
+        context["structure_slug"] = self.entity.entity_level.structure.slug
+        context["juridic_name"] = self.entity.entity_level.structure.juridic_name
         context["commercial_name"] = self.entity.entity_level.structure.commercial_name
         context["category"] = self.entity.entity_level.structure.category
         context["logo"] = self.entity.entity_level.structure.logo

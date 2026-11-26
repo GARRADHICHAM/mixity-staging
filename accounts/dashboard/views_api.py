@@ -1168,7 +1168,8 @@ class ApiUpdateCollaborator(APIView):
         if error:
             return error
         entities = []
-        isParentOwner = structure.members.filter(
+        # Membre au niveau de l'entreprise ou équipe Mixity : accès à toutes les entités.
+        isParentOwner = request.user.is_staff or structure.members.filter(
             username=request.user.username
         ).exists()
         EntitiesTree().get_all_entities(
@@ -1204,7 +1205,8 @@ class ApiDeleteCollaborator(APIView):
             ],
         }
         entity_list = []
-        isParentOwner = structure.members.filter(
+        # Membre au niveau de l'entreprise ou équipe Mixity : accès à toutes les entités.
+        isParentOwner = request.user.is_staff or structure.members.filter(
             username=request.user.username
         ).exists()
         EntitiesTree().get_all_entities(
@@ -1257,7 +1259,8 @@ class ApiGetCollaborators(APIView):
             ],
         }
         entity_list = []
-        isParentOwner = structure.members.filter(
+        # Membre au niveau de l'entreprise ou équipe Mixity : accès à toutes les entités.
+        isParentOwner = request.user.is_staff or structure.members.filter(
             username=request.user.username
         ).exists()
         EntitiesTree().get_all_entities(
@@ -1312,7 +1315,8 @@ class ApiInviteCollaborators(APIView):
             return error
         collaborators = data.get("collaborators")
         entities = []
-        isParentOwner = structure.members.filter(
+        # Membre au niveau de l'entreprise ou équipe Mixity : accès à toutes les entités.
+        isParentOwner = request.user.is_staff or structure.members.filter(
             username=request.user.username
         ).exists()
         EntitiesTree().get_all_entities(
@@ -1384,11 +1388,12 @@ class ApiUpdateEntityInfos(APIView):
         structure, error = structure_for_owner(request)
         if error:
             return error
-        isParentOwner = structure.members.filter(
+        # Membre au niveau de l'entreprise ou équipe Mixity : accès à toutes les entités.
+        isParentOwner = request.user.is_staff or structure.members.filter(
             username=request.user.username
         ).exists()
         EntitiesTree().get_all_entities(
-            structure.get_main_entity, request.user.username, entities
+            structure.get_main_entity, request.user.username, entities, isParentOwner
         )
         for entity in entities:
             if entity.name == data.get("entity_name"):
@@ -1403,7 +1408,7 @@ class ApiUpdateEntityInfos(APIView):
 class ApiUpdateStructure(APIView):
     def post(self, request):
         data = request.data
-        structure = Structure.objects.filter(siret=data.get("old_siret")).first()
+        structure = find_structure(data, siret_field="old_siret")
         if structure is None:
             return not_found()
         if not is_structure_owner(request.user, structure):
@@ -1424,7 +1429,9 @@ class ApiUpdateStructure(APIView):
     def patch(self, request):
         data = request.data
         try:
-            structure = Structure.objects.get(siret=data.get("old_siret"))
+            structure = find_structure(data, siret_field="old_siret")
+            if structure is None:
+                raise Structure.DoesNotExist
             if not is_structure_owner(request.user, structure):
                 return forbidden()
 

@@ -74,9 +74,10 @@ from subscriptions.models import SubscriptionPack, SubscriptionOption, Product
 from scoring.mails import alert_admin_computing
 
 try:
-    from mixity.storage import FlatRawCloudinaryStorage
+    from mixity.storage import PrivateRawCloudinaryStorage
 
-    class RawStorage(FlatRawCloudinaryStorage):
+    # Rapports, questionnaires, exports et données importées : accès privé (PRIVATE_DOCUMENTS).
+    class RawStorage(PrivateRawCloudinaryStorage):
         pass
 
 except ImproperlyConfigured:
@@ -3069,9 +3070,10 @@ class Evaluation(models.Model):
         return self.share.url
 
     def get_questions_sheet_url(self):
+        # Lien vers la vue qui vérifie les droits (le fichier lui-même peut être privé).
         if not self.questions_sheet:
             return ""
-        return self.questions_sheet.url
+        return reverse("questions_sheet_download", args=[self.pk])
 
     @property
     def answers_rate(self):

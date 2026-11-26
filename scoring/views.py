@@ -179,6 +179,12 @@ def pdf_sheet_available(pdf_sheet):
     """Le PDF stocké (Cloudinary) est-il encore téléchargeable ?"""
     if not pdf_sheet:
         return False
+    if getattr(pdf_sheet.storage, "private", False):  # documents privés : vérification par l'API
+        try:
+            return pdf_sheet.storage.exists(pdf_sheet.name)
+        except Exception:
+            logger.exception("Vérification du PDF %s impossible", pdf_sheet.name)
+            return False
     if not pdf_sheet.url.startswith("http"):  # stockage local (développement)
         return pdf_sheet.storage.exists(pdf_sheet.name)
     try:
@@ -751,6 +757,19 @@ class EvaluationDiagExcelSheetDownload(LoginRequiredMixin, View):
                 "message": _("Evaluation not found"),
             }
         )
+
+
+class EvaluationQuestionsSheetView(LoginRequiredMixin, View):
+    """
+    Questionnaire Excel d'une évaluation : lien temporaire donné seulement aux utilisateurs
+    ayant des droits sur l'entité (le fichier n'est plus accessible par un lien direct).
+    """
+
+    def get(self, request, *args, **kwargs):
+        evaluation = get_object_or_404(Evaluation, pk=self.kwargs["pk"])
+        if not request.user.test_func_rights(evaluation.entity) or not evaluation.questions_sheet:
+            return HttpResponseNotFound()
+        return HttpResponseRedirect(evaluation.questions_sheet.url)
 
 
 class EvaluationPdfSheetView(LoginRequiredMixin, View):

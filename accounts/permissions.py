@@ -13,14 +13,24 @@ from rest_framework.response import Response
 from accounts.models import Membership, Structure
 
 
-def find_structure(data):
-    """Structure désignée par `siret`, à défaut par `duns`. None si introuvable."""
-    for field in ("siret", "duns"):
-        value = data.get(field)
-        if value:
-            structure = Structure.objects.filter(**{field: value}).first()
-            if structure is not None:
-                return structure
+# Valeurs envoyées par les pages quand le champ est vide en base (gabarits Django / JavaScript).
+EMPTY_IDENTIFIERS = {"", "none", "null", "undefined"}
+
+
+def find_structure(data, siret_field="siret"):
+    """
+    Structure désignée par son identifiant Mixity (`structure`, le slug), à défaut par
+    son SIRET puis son DUNS (identifiants secondaires, souvent absents pour une entreprise
+    étrangère). None si introuvable.
+    """
+    lookups = (("slug", "structure"), ("siret", siret_field), ("duns", "duns"))
+    for model_field, data_field in lookups:
+        value = data.get(data_field)
+        if value is None or str(value).strip().lower() in EMPTY_IDENTIFIERS:
+            continue
+        structure = Structure.objects.filter(**{model_field: str(value).strip()}).first()
+        if structure is not None:
+            return structure
     return None
 
 

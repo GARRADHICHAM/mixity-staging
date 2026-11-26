@@ -290,6 +290,9 @@ class StructureUpdate extends Component {
 	setupEntitiesBaseValues = (entity_name = this.state.selected_entity) => {
 		let new_entities = this.state.EntityInputs;
 		let entityData = this.state.collaborators.filter((entity) => entity.entity_name === entity_name)[0];
+		if (!entityData) {
+			return;
+		}
 		Object.keys(this.state.EntityInputsMappings).forEach((key) => {
 			new_entities = new_entities.map((input) => {
 				if (input.field === key) {
@@ -403,6 +406,7 @@ class StructureUpdate extends Component {
 			const formData = new FormData();
 			formData.append('siret', structure_infos['SIRET']);
 			formData.append('duns', structure_infos['DUNS']);
+			formData.append('structure', structure_infos['slug']);
 			formData.append('entity_name', this.state.selected_entity);
 			formData.append('social_name', this.state.EntityInputs[0].value);
 			formData.append('creation_year', this.state.EntityInputs[1].value);
@@ -606,6 +610,7 @@ class StructureUpdate extends Component {
 					is_reader: collaborator.is_reader,
 					siret: structure_infos['SIRET'],
 					duns: structure_infos['DUNS'],
+					structure: structure_infos['slug'],
 					entity_name: this.state.selected_entity,
 				}),
 			});
@@ -648,6 +653,7 @@ class StructureUpdate extends Component {
 					email: collaborator.email,
 					siret: structure_infos['SIRET'],
 					duns: structure_infos['DUNS'],
+					structure: structure_infos['slug'],
 					entity_name: this.state.selected_entity,
 				}),
 			});
@@ -705,14 +711,18 @@ class StructureUpdate extends Component {
 				body: JSON.stringify({
 					siret: structure_infos['SIRET'],
 					duns: structure_infos['DUNS'],
+					structure: structure_infos['slug'],
 				}),
 			});
 			this.fetchErrorMessage(response);
 			const data = await response.json();
+			// Réponse vide ou en erreur (droits insuffisants, entreprise introuvable) :
+			// la page reste utilisable au lieu de planter sur data[0].
+			const collaborators = Array.isArray(data) ? data : [];
 			this.setState(() => {
 				return {
-					selected_entity: data[0].entity_name,
-					collaborators: data,
+					selected_entity: collaborators.length ? collaborators[0].entity_name : '',
+					collaborators: collaborators,
 				};
 			});
 		} catch (error) {
@@ -766,6 +776,7 @@ class StructureUpdate extends Component {
 				body: JSON.stringify({
 					siret: siret,
 					duns: duns,
+					structure: structure_infos['slug'],
 				}),
 			});
 			this.fetchErrorMessage(response);
@@ -908,6 +919,7 @@ class StructureUpdate extends Component {
 				collaborators: collaboratorsToSend,
 				siret: structure_infos['SIRET'],
 				duns: structure_infos['DUNS'],
+				structure: structure_infos['slug'],
 			}),
 		});
 		this.fetchErrorMessage(response);
@@ -943,6 +955,7 @@ class StructureUpdate extends Component {
 		try {
 			const formData = new FormData();
 			formData.append('old_siret', structure_infos['SIRET']);
+			formData.append('structure', structure_infos['slug']);
 			formData.append('juridic_name', this.state.Inputs[0].value);
 			formData.append('category', this.state.category_key[this.state.Inputs[1].value]);
 			if (this.state.Inputs[2].value) {
@@ -1153,6 +1166,7 @@ class StructureUpdate extends Component {
 			body: JSON.stringify({
 				siret: structure_infos['SIRET'],
 				duns: structure_infos['DUNS'],
+				structure: structure_infos['slug'],
 			}),
 		});
 		this.fetchErrorMessage(response);
@@ -1176,6 +1190,7 @@ class StructureUpdate extends Component {
 			body: JSON.stringify({
 				siret: structure_infos['SIRET'],
 				duns: structure_infos['DUNS'],
+				structure: structure_infos['slug'],
 				activity_description: this.state.activity_description,
 				human_description: this.state.human_description,
 				commitment_description: this.state.commitment_description,

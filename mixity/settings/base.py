@@ -54,6 +54,11 @@ EMAIL_ENCRYPTION_KEY = os.environ.get(
 # (vide : adresse du site utilisée par le client).
 PDF_RENDER_BASE_URL = os.environ.get("PDF_RENDER_BASE_URL", "")
 
+# Documents des entreprises (rapports PDF, exports, données importées) en accès privé sur Cloudinary :
+# liens temporaires donnés après vérification des droits. À activer (1) une fois les fichiers existants
+# basculés avec `python manage.py make_documents_private`.
+PRIVATE_DOCUMENTS = os.environ.get("PRIVATE_DOCUMENTS") == "1"
+
 ALLOWED_HOSTS = ["mixity.herokuapp.com"]
 USE_X_FORWARDED_HOST = True
 

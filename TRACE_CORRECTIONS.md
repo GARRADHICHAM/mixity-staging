@@ -603,6 +603,83 @@ Bundles recompilés et copiés : `actsolutions`, `actfavorites`, `actbestpractic
 
 Bundles recompilés et copiés : `assessdashboardhomecomponents`, `assessdashboardhomePDF`.
 
+## Devis D2611-MIX04 (sécurité et identifiant Mixity), traité le 25/11/2026
+
+### BUG-HH. Informations de la structure / de l'entité / collaborateurs vides pour H&H (mail du 19/11/2026)
+
+**Symptôme** : sur `app.mixity.io/account/hh-world/update/structure/` (groupe H&H), page vide ou « Quelque chose s'est mal passé ! ».
+Nestlé fonctionne.
+
+**Cause** : la page (`accounts/dashboard/js/StructureUpdate.js`) désignait l'entreprise aux API uniquement par son SIRET
+ou son DUNS. H&H World (société américaine) n'a ni l'un ni l'autre : la page envoyait la chaîne `"None"`,
+`find_structure` ne trouvait rien (404, et 500 avant le 08/11 avec `Structure.objects.get`), puis le front plantait sur
+`data[0].entity_name`. 141 structures sur 352 de la base de prod (dump du 23/10) n'ont ni SIRET ni DUNS.
+
+**Correction (lot 3 du devis)** :
+- `accounts/permissions.py` : `find_structure` cherche d'abord par identifiant Mixity (`structure` = slug), puis SIRET, puis
+  DUNS ; les valeurs vides (`"None"`, `"undefined"`, `""`) sont ignorées.
+- `accounts/dashboard/views_api.py` : `update_structure` (POST et PATCH) passe par `find_structure` (il ne cherchait que par
+  `old_siret`) ; l'équipe Mixity (`is_staff`) voit toutes les entités ; `update_entity_infos` transmet enfin les droits du
+  propriétaire au niveau entreprise (il ne pouvait pas modifier ses entités).
+- `accounts/dashboard/views.py` + `accounts/templates/accounts/structure-update.html` : la page reçoit le slug et la raison
+  sociale ; valeurs passées au JavaScript avec `escapejs` (« H&H » n'apparaît plus en `H&amp;H`, un retour à la ligne dans
+  l'adresse ne casse plus la page).
+- `StructureUpdate.js` : slug envoyé dans les 9 appels API ; liste de collaborateurs vide ou en erreur gérée sans planter.
+
+Tests : `accounts/test_structure_identifier.py` (7 tests, groupe sans SIRET ni DUNS). Vérifié dans le navigateur sur la base
+locale avec un propriétaire de H&H : les 3 pages s'affichent, aucune erreur API ni JavaScript.
+Bundle recompilé et copié : `dashboardstructureupdatecomponents`.
+
+### SEC-1. Clé secrète et HTTPS (lot 1 du devis)
+
+`mixity/settings/prod.py` :
+- la production refuse de démarrer si `SECRET_KEY` vaut la valeur publique du dépôt ou fait moins de 40 caractères
+  (sur Heroku le déploiement est annulé, l'ancienne version continue) ; **poser `SECRET_KEY` avant de déployer** ;
+- HSTS activé : `SECURE_HSTS_SECONDS` (1 jour par défaut, variable d'environnement), sous-domaines seulement si
+  `SECURE_HSTS_INCLUDE_SUBDOMAINS=1` ;
+- `EMAIL_ENCRYPTION_KEY` non modifiée (chiffre des données existantes : changement = migration), toujours signalée dans les logs.
+
+Vérifié : démarrage refusé sans clé, avec la clé du dépôt et avec une clé courte ; accepté avec une clé de 67 caractères.
+Restent à faire sur Heroku : `SECRET_KEY` (staging et prod, valeurs différentes), sauvegarde quotidienne
+(`heroku pg:backups:schedule`).
+
+### SEC-2. Documents privés (lot 2 du devis), codé le 26/11/2026
+
+**Constat** : rapports PDF, questionnaires Excel, exports et CSV importés étaient envoyés sur Cloudinary en accès public :
+toute personne ayant le lien direct pouvait les ouvrir.
+
+**Décision de Mathieu** : le PDF de la page publique est réservé aux utilisateurs connectés.
+
+**Correction** :
+- `mixity/storage.py` : `PrivateRawCloudinaryStorage`. Quand `PRIVATE_DOCUMENTS=1`, les fichiers sont envoyés en
+  `type="authenticated"` et `url()` renvoie un lien de téléchargement signé valable 5 minutes (`private_download_url`) ;
+  `exists`, `delete` et `change_access` (bascule public/privé) gèrent ce type. Sans le réglage, comportement inchangé.
+  Corrigé au passage : un PDF régénéré était enregistré sans son extension (Cloudinary renvoie l'identifiant d'une
+  « image » sans `.pdf`) et aurait ensuite été cherché comme fichier brut.
+- `scoring/models.py` : `RawStorage` (rapports, questionnaires, exports, `raw_data`) utilise ce stockage. Les fichiers
+  des solutions (`act`) restent publics (documents de présentation). `get_questions_sheet_url` pointe vers la nouvelle vue.
+- `scoring/views.py` + `scoring/urls.py` : vue `questions_sheet_download` (connexion + droits sur l'entité) ;
+  `pdf_sheet_available` interroge l'API Cloudinary pour un fichier privé.
+- `scoring/templates/scoring/evaluation_detail_public.html` : bouton PDF affiché seulement aux utilisateurs connectés,
+  lien vers `pdf_sheet_download` (droits vérifiés, régénération si besoin) au lieu du lien Cloudinary direct.
+- `mixity/settings/base.py` : réglage `PRIVATE_DOCUMENTS` (variable d'environnement, désactivé par défaut).
+- Commande `python manage.py make_documents_private [--dry-run] [--revert]` : bascule les fichiers existants
+  (PDF toutes langues, questionnaires, exports, données importées) ; un fichier introuvable n'arrête pas la commande.
+- Lien `raw_data` de l'admin et champs fichier de l'admin : inchangés (réservés au staff, lien temporaire généré à l'affichage).
+
+Tests : `scoring/test_private_documents.py` (11 tests, Cloudinary simulé). Vérifié en local sur la page publique d'Utopies :
+non connecté, pas de bouton ; connecté, lien vers la vue protégée ; autre entreprise, 404.
+**Non testé contre le vrai Cloudinary** (pas de clés en local) : à valider sur le staging avant la prod.
+
+Mise en production :
+1. déployer (rien ne change tant que `PRIVATE_DOCUMENTS` n'est pas activé) ;
+2. `heroku run python manage.py make_documents_private --dry-run`, puis sans `--dry-run` ;
+3. `heroku config:set PRIVATE_DOCUMENTS=1` ;
+4. vérifier un PDF de résultats, un questionnaire et l'ancien lien direct d'un fichier (doit être refusé).
+Retour arrière : `heroku config:unset PRIVATE_DOCUMENTS` puis `make_documents_private --revert`.
+
+Suite complète après les lots 1, 2 et 3 : 199 tests OK (181 avant + 7 + 11).
+
 <!-- SUIVANT -->
 
 (Les corrections suivantes sont ajoutées ci-dessus, avant ce repère, au fur et à mesure.)

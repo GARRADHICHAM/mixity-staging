@@ -62,6 +62,12 @@ CSRF_COOKIE_SECURE = True
 SESSION_COOKIE_SECURE = True
 ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https"
 SECURE_SSL_REDIRECT = True
+# HSTS : le navigateur n'utilise plus que HTTPS pour ce domaine pendant SECURE_HSTS_SECONDS.
+# Commencer par une durée courte (1 jour par défaut), puis passer à 1 an (31536000) une fois
+# vérifié. Sous-domaines inclus seulement si tous les sous-domaines de mixity.io sont en HTTPS.
+SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", 86400))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get("SECURE_HSTS_INCLUDE_SUBDOMAINS") == "1"
+SECURE_HSTS_PRELOAD = False
 MEDIA_ACCEL_REDIRECT = False
 
 # Activate Django-Heroku.
@@ -78,7 +84,19 @@ ALLOWED_HOSTS = [
     ".herokuapp.com",
 ] + [host.strip() for host in os.environ.get("ALLOWED_HOSTS", "").split(",") if host.strip()]
 
-# Démarrer avec les valeurs publiques du dépôt est dangereux : on le signale (journaux et Sentry).
+# La clé secrète signe les sessions : avec la valeur publique du dépôt, n'importe qui pourrait se faire
+# passer pour un utilisateur connecté. On refuse de démarrer (sur Heroku, le déploiement est alors
+# annulé et la version précédente continue de tourner).
+if SECRET_KEY == PUBLIC_DEFAULT_SECRETS["SECRET_KEY"] or len(SECRET_KEY) < 40:
+    from django.core.exceptions import ImproperlyConfigured
+
+    raise ImproperlyConfigured(
+        "SECRET_KEY absente ou trop faible : renseigner la variable d'environnement SECRET_KEY "
+        "(au moins 40 caractères aléatoires)."
+    )
+
+# La clé de chiffrement des e-mails protège des données déjà enregistrées : la changer impose de
+# les migrer. On se contente de le signaler (journaux et Sentry).
 for _name, _public_value in PUBLIC_DEFAULT_SECRETS.items():
     if globals()[_name] == _public_value:
         logging.getLogger(__name__).critical(

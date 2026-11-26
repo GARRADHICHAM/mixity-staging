@@ -14,21 +14,22 @@
         "[name=csrfmiddlewaretoken]"
     ).value;
     const structure_infos = {
-            "is_owner": "{{is_owner}}" == 'True' ? true : false,
-            "juridic_name": "{{juridic_name}}",
-            "category": "{{category}}",
-            "logo": "{{logo}}",
-            "workforce": "{{workforce}}",
-            "business_line": "{{business_line}}",
-            "secondary_business_lines": "{{secondary_business_lines}}",
-            "SIRET": "{{siret}}",
-            "DUNS": "{{duns}}",
-            "TVA": "{{num_tva_intracom}}",
-            "address": "{{address}}",
-            "website": "{{website}}",
-            "phone": "{{phone}}",
+            "slug": "{{structure_slug|escapejs}}",
+            "is_owner": "{{is_owner|escapejs}}" == 'True' ? true : false,
+            "juridic_name": "{{juridic_name|escapejs}}",
+            "category": "{{category|escapejs}}",
+            "logo": "{{logo|escapejs}}",
+            "workforce": "{{workforce|escapejs}}",
+            "business_line": "{{business_line|escapejs}}",
+            "secondary_business_lines": "{{secondary_business_lines|escapejs}}",
+            "SIRET": "{{siret|escapejs}}",
+            "DUNS": "{{duns|escapejs}}",
+            "TVA": "{{num_tva_intracom|escapejs}}",
+            "address": "{{address|escapejs}}",
+            "website": "{{website|escapejs}}",
+            "phone": "{{phone|escapejs}}",
         }
-    const page_category = "{{page_category}}"
+    const page_category = "{{page_category|escapejs}}"
     var language_code = '{{LANGUAGE_CODE}}'
     var languages = JSON.parse("{{languages|safe}}".replace(/False/g, "0").replace(/True/g, "1").replace(/'/g, '"'))
     var enabled_website_languages = {{ENABLED_WEBSITE_LANGUAGES|safe}}
